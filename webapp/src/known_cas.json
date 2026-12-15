@@ -1,0 +1,149 @@
+[
+  {
+    "alias": "gts-we1",
+    "short": "we1",
+    "display_name": "Google Trust Services WE1",
+    "issuer_sha256": "90a7b951552ca0f111a277067b8f1a7e1b3994b50c0f59712587ffc9927554f7",
+    "partition": "part-09.parquet"
+  },
+  {
+    "alias": "gts-we2",
+    "short": "we2",
+    "display_name": "Google Trust Services WE2",
+    "issuer_sha256": "a57976372d2b987f880b3a41e36aa642681aa0c02b13b72259ac7e21a2ee8a2f",
+    "partition": "part-10.parquet"
+  },
+  {
+    "alias": "gts-we3",
+    "short": "we3",
+    "display_name": "Google Trust Services WE3",
+    "issuer_sha256": "cb707ed1f1ad20b0f89597f5faf32ae6c808c0604600401cf38cb3115013275f",
+    "partition": "part-12.parquet"
+  },
+  {
+    "alias": "gts-we4",
+    "short": "we4",
+    "display_name": "Google Trust Services WE4",
+    "issuer_sha256": "a2a0daf78a2cc982fda8e227727311e5ac7776e65af68a56dba80dabab15da63",
+    "partition": "part-10.parquet"
+  },
+  {
+    "alias": "gts-we5",
+    "short": "we5",
+    "display_name": "Google Trust Services WE5",
+    "issuer_sha256": "b876efc3d3ba5618c326f379f05ea394258992670c98ce9e36c45efd88addb8e",
+    "partition": "part-11.parquet"
+  },
+  {
+    "alias": "gts-wr1",
+    "short": "wr1",
+    "display_name": "Google Trust Services WR1",
+    "issuer_sha256": "db387f458d3fb3fd0438294a654d469a7aad5aa4fefc3de37f403e13df94eb29",
+    "partition": "part-13.parquet"
+  },
+  {
+    "alias": "gts-wr2",
+    "short": "wr2",
+    "display_name": "Google Trust Services WR2",
+    "issuer_sha256": "9512af142ed5fbdd52cd376edab5f6f78b89fcf41af7409ad9fdd31c4e827d09",
+    "partition": "part-09.parquet"
+  },
+  {
+    "alias": "gts-wr3",
+    "short": "wr3",
+    "display_name": "Google Trust Services WR3",
+    "issuer_sha256": "da2573b9c9f2a16c1d6c74fc8193151fe53bbd75130af497d231c55d864a3f8d",
+    "partition": "part-13.parquet"
+  },
+  {
+    "alias": "gts-wr4",
+    "short": "wr4",
+    "display_name": "Google Trust Services WR4",
+    "issuer_sha256": "78eb41f230dbddc7fe29ef8d13a0d8a9ab249be7c3b59b558732e09e79cd99f2",
+    "partition": "part-07.parquet"
+  },
+  {
+    "alias": "gts-wr5",
+    "short": "wr5",
+    "display_name": "Google Trust Services WR5",
+    "issuer_sha256": "347fca44ab7cd09ad672b85fc7d0954c07d543c0b672f0ec99ac3f2a635440e4",
+    "partition": "part-03.parquet"
+  },
+  {
+    "alias": "letsencrypt-e5",
+    "short": "e5",
+    "display_name": "Let's Encrypt E5",
+    "issuer_sha256": "d01b82188bed9dfb11e697bcf1c7dc5c76ac3580435a6c936a5fd62e5c7b9849",
+    "partition": "part-13.parquet"
+  },
+  {
+    "alias": "letsencrypt-e6",
+    "short": "e6",
+    "display_name": "Let's Encrypt E6",
+    "issuer_sha256": "0e734e72a6029bd3e3230f49d1c05a2b2fd3deb493aba3218edf41135d01a017",
+    "partition": "part-00.parquet"
+  },
+  {
+    "alias": "letsencrypt-e7",
+    "short": "e7",
+    "display_name": "Let's Encrypt E7",
+    "issuer_sha256": "f904e680fbc556a099d9ea0d95fb3119df2206376603dea537a7ceb281ddd8c4",
+    "partition": "part-15.parquet"
+  },
+  {
+    "alias": "letsencrypt-e8",
+    "short": "e8",
+    "display_name": "Let's Encrypt E8",
+    "issuer_sha256": "3f4a6656f094f218b337f3c4024a2b780ad280f1b90c1a94dc7a2c1ed295c19c",
+    "partition": "part-03.parquet"
+  },
+  {
+    "alias": "letsencrypt-e9",
+    "short": "e9",
+    "display_name": "Let's Encrypt E9",
+    "issuer_sha256": "17edb9fceeec06c11ccb0ff4be082f2da5e8a9a3f8df199e3801ed1d4cc36f13",
+    "partition": "part-01.parquet"
+  },
+  {
+    "alias": "letsencrypt-r10",
+    "short": "r10",
+    "display_name": "Let's Encrypt R10",
+    "issuer_sha256": "ac5686c58de1ae210453c722ea98f5e4408601ab6fe99c0e49cb9d52c38b2de9",
+    "partition": "part-10.parquet"
+  },
+  {
+    "alias": "letsencrypt-r11",
+    "short": "r11",
+    "display_name": "Let's Encrypt R11",
+    "issuer_sha256": "5a01ff54d36e9897d95bbf0610433fba57e24e2e36e382ae7081f1153fbc1541",
+    "partition": "part-05.parquet"
+  },
+  {
+    "alias": "letsencrypt-r12",
+    "short": "r12",
+    "display_name": "Let's Encrypt R12",
+    "issuer_sha256": "4484a719410a6ada7b9bcc6d763a0c7b5f13ec9c67b71dba394274bac0d3229d",
+    "partition": "part-04.parquet"
+  },
+  {
+    "alias": "letsencrypt-r13",
+    "short": "r13",
+    "display_name": "Let's Encrypt R13",
+    "issuer_sha256": "b5d43201f79753c98bb459170e614d07177fd3ac565f3f3578b9a0e8d5b35959",
+    "partition": "part-11.parquet"
+  },
+  {
+    "alias": "letsencrypt-r14",
+    "short": "r14",
+    "display_name": "Let's Encrypt R14",
+    "issuer_sha256": "57e86b53d01fdd624f869ca5068abd1916df01c324bf41732156f84839d50efa",
+    "partition": "part-05.parquet"
+  },
+  {
+    "alias": "letsencrypt-r3",
+    "short": "r3",
+    "display_name": "Let's Encrypt R3",
+    "issuer_sha256": "bde18ac64b30e7e33c6407fcc625b80a8be4e59000aefe703506d2bf7645f810",
+    "partition": "part-11.parquet"
+  }
+]

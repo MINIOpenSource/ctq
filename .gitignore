@@ -1,0 +1,47 @@
+# Build outputs & release artifacts
+build/
+build_out/
+build_objs/
+cmake-build-*/
+out/
+dist/
+webapp/dist/
+bin/
+lib/
+SHA256SUMS.txt
+
+# Compiled objects & libraries
+*.o
+*.obj
+*.a
+*.so
+*.so.*
+*.dylib
+*.dll
+*.lib
+*.exp
+*.ilk
+*.pdb
+*.exe
+!examples/
+
+# CMake generated files
+CMakeCache.txt
+CMakeFiles/
+CMakeUserPresets.json
+cmake_install.cmake
+Makefile
+compile_commands.json
+install_manifest.txt
+
+# Editors & IDEs
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS artifacts
+.DS_Store
+Thumbs.db
+Desktop.ini

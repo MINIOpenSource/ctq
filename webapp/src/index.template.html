@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CTQuery __CTQ_VERSION_LABEL__</title>
+  <style>
+/*__INLINE_STYLES_CSS__*/
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <button id="brandHomeBtn" type="button" class="brand">CTQuery<small>__CTQ_VERSION_LABEL__</small></button>
+    <nav aria-label="Navigation">
+      <button type="button" data-nav="auto" class="nav-tab active">Search</button>
+      <button type="button" data-nav="subs" class="nav-tab">Subdomains</button>
+      <button type="button" data-nav="registry" class="nav-tab">Logs &amp; CAs</button>
+      <button type="button" data-nav="cache" class="nav-tab">Settings (<span id="navCacheCount">0</span>)</button>
+    </nav>
+  </header>
+
+  <main>
+    <div id="errorBanner" class="err-box hidden row between">
+      <div id="errorBannerText" class="break"></div>
+      <button id="closeErrorBtn" type="button">Close</button>
+    </div>
+
+    <section id="viewSearch">
+      <div class="box">
+        <form id="searchForm" class="row">
+          <input id="queryInput" type="text" value="" autocomplete="off" spellcheck="false" aria-label="Query" class="grow txt-sm" />
+          <span id="detectedKindBadge" class="txt-sm muted">Auto</span>
+          <button id="submitSearchBtn" type="submit">Search</button>
+          <button id="toggleFilterBtn" type="button">Filters (<span id="activeFilterCount">1</span>)</button>
+        </form>
+
+        <div id="filterDrawer" class="filters hidden">
+          <div class="grid g6">
+            <label class="fld">Validity
+              <select id="fltValidity">
+                <option value="all">All</option>
+                <option value="valid">Valid</option>
+                <option value="expired">Expired</option>
+              </select>
+            </label>
+            <label class="fld">Type
+              <select id="fltEntryType">
+                <option value="all">All</option>
+                <option value="final">Final</option>
+                <option value="precert">Precert</option>
+              </select>
+            </label>
+            <label class="fld">Role
+              <select id="fltRole">
+                <option value="all">All</option>
+                <option value="leaf">Leaf</option>
+                <option value="ca">CA</option>
+              </select>
+            </label>
+            <label class="fld">Validation
+              <select id="fltLevel">
+                <option value="">All</option>
+                <option value="DV">DV</option>
+                <option value="OV">OV</option>
+                <option value="EV">EV</option>
+              </select>
+            </label>
+            <label class="fld">Key Algorithm
+              <select id="fltAlg">
+                <option value="">All</option>
+                <option value="ECDSA">ECDSA</option>
+                <option value="ECDSA-P-256">ECDSA-P-256</option>
+                <option value="ECDSA-P-384">ECDSA-P-384</option>
+                <option value="RSA">RSA</option>
+                <option value="Ed25519">Ed25519</option>
+              </select>
+            </label>
+            <label class="fld">Limit
+              <select id="fltLimit">
+                <option value="50">50</option>
+                <option value="100" selected>100</option>
+                <option value="250">250</option>
+                <option value="500">500</option>
+              </select>
+            </label>
+          </div>
+          <div class="grid g4" style="margin-top:8px;">
+            <label class="fld">Issuer<input id="fltIssuer" type="text" class="txt-sm" /></label>
+            <label class="fld">Country<input id="fltCountry" type="text" maxlength="4" class="txt-sm" /></label>
+            <label class="fld">Since<input id="fltSince" type="date" class="txt-sm" /></label>
+            <label class="fld">Until<input id="fltUntil" type="date" class="txt-sm" /></label>
+          </div>
+          <div class="row between" style="margin-top:8px;font-size:13px;">
+            <div class="row" style="gap:14px;">
+              <label><input id="fltDedup" type="checkbox" checked /> Deduplicate</label>
+              <label><input id="fltExact" type="checkbox" /> Exact domain only</label>
+            </div>
+            <button id="resetFiltersBtn" type="button">Reset</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="queryMetaBar" class="meta-bar row between hidden">
+        <div id="queryMetaSummary"></div>
+        <div class="row">
+          <button id="exportJsonBtn" type="button">Export JSON</button>
+          <button id="exportCsvBtn" type="button">Export CSV</button>
+        </div>
+      </div>
+
+      <div id="loadingBox" class="box hidden">
+        <span id="loadingStepText" class="muted">Querying...</span>
+      </div>
+
+      <div id="landingOverview" class="grid g4">
+        <div class="box">
+          <div class="muted" style="font-size:12px;">Certificates</div>
+          <div class="stat-num txt-sm">7,699,567,690</div>
+        </div>
+        <div class="box">
+          <div class="muted" style="font-size:12px;">Domain Rows</div>
+          <div class="stat-num txt-sm">36,951,171,867</div>
+        </div>
+        <div class="box">
+          <div class="muted" style="font-size:12px;">Parquet Shards</div>
+          <div class="stat-num txt-sm">306</div>
+        </div>
+        <div class="box">
+          <div class="muted" style="font-size:12px;">Cutover</div>
+          <div class="stat-num txt-sm">2026-12-12</div>
+        </div>
+      </div>
+
+      <div id="resultsContainer" class="table-wrap hidden">
+        <table>
+          <thead id="resultsThead"></thead>
+          <tbody id="resultsTbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="viewCertDetail" class="hidden">
+      <div class="row between" style="margin-bottom:10px;">
+        <button id="backToSearchBtn" type="button">Back</button>
+        <div id="certTopActions" class="row"></div>
+      </div>
+      <div id="certDetailLoading" class="box hidden">Loading...</div>
+      <div id="certVisualBody"></div>
+    </section>
+
+    <section id="viewCertFull" class="hidden">
+      <div class="row between" style="margin-bottom:10px;">
+        <button id="backToVisualCertBtn" type="button">Back</button>
+        <div id="certFullActions" class="row"></div>
+      </div>
+      <div id="certFullBody"></div>
+    </section>
+
+    <section id="viewRegistry" class="hidden">
+      <div class="box">
+        <div class="row between" style="margin-bottom:8px;">
+          <h2>Logs &amp; Intermediate CAs</h2>
+          <label class="row" style="font-size:12px;color:#aaaaaa;">Filter <input id="registryFilterInput" type="text" class="txt-sm" style="width:200px;" /></label>
+        </div>
+        <h3>Intermediate CAs (21)</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Alias</th><th>Name</th><th>Issuer SHA-256</th><th class="right">Action</th></tr>
+            </thead>
+            <tbody id="caRegistryTbody" class="txt-sm"></tbody>
+          </table>
+        </div>
+        <h3>CT Logs (66)</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>ID</th><th>Operator</th><th>Name</th><th>Protocol</th><th>CORS</th><th class="right">Tree Size</th><th>URL</th></tr>
+            </thead>
+            <tbody id="logRegistryTbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="viewCache" class="hidden">
+      <div class="box">
+        <h2>CTQuery __CTQ_VERSION_LABEL__</h2>
+        <p>Dataset:
+          <a href="https://huggingface.co/datasets/miniopendata/tls-ct" target="_blank" rel="noopener noreferrer">miniopendata/tls-ct</a>
+        </p>
+        <h3>Hugging Face Token</h3>
+        <p class="muted" style="font-size:12px;">Status: <span id="hfTokenStatusBadge" class="txt-sm">not set</span></p>
+        <div class="row">
+          <input id="hfTokenInput" type="password" autocomplete="off" aria-label="Hugging Face Token" class="grow txt-sm" />
+          <button id="saveHfTokenBtn" type="button">Save</button>
+          <button id="clearHfTokenBtn" type="button">Clear</button>
+        </div>
+      </div>
+      <div class="box">
+        <div class="row between" style="margin-bottom:8px;">
+          <h2>Local Cache</h2>
+          <div class="row">
+            <button id="refreshCacheViewBtn" type="button">Refresh</button>
+            <button id="clearCacheBtn" type="button">Clear</button>
+          </div>
+        </div>
+        <div id="cacheSummaryCards" class="grid g3" style="margin-bottom:10px;"></div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Shard</th><th class="right">File Size</th><th class="right">Cached</th><th class="right">Time</th></tr>
+            </thead>
+            <tbody id="cacheTableTbody" class="txt-sm"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div id="toastBox" class="hidden"></div>
+  <script>
+/*__INLINE_ZSTD_DEC_JS__*/
+/*__INLINE_APP_JS__*/
+  </script>
+</body>
+</html>
