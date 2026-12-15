@@ -46,6 +46,8 @@ jobs:
         run: |
           ./build_out/bin/ctq version
           ./build_out/bin/ctq route example.com
+          ./build_out/bin/ctq cache status
+          ./build_out/bin/ctq mcp status
 
       - name: Verify WebApp Build
         if: matrix.target == 'linux-x86_64'

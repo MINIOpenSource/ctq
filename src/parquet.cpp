@@ -1,4 +1,5 @@
 #include "parquet.hpp"
+#include "cache_db.hpp"
 #include "common.hpp"
 #include "net_h2.hpp"
 #include "registry.hpp"
@@ -861,41 +862,27 @@ bool ParquetStore::get_footer(std::string_view rel_path, std::shared_ptr<FileMet
     }
 
     std::string url = base_url_ + "/" + key;
-    uint8_t ksha[32];
-    sha256_sum(reinterpret_cast<const uint8_t*>(url.data()), url.size(), ksha);
-    std::string disk_file = get_ctq_cache_dir() + "/" + to_hex_lower(ksha, 16) + ".bin";
 
-    if (FILE* df = std::fopen(disk_file.c_str(), "rb")) {
-        uint8_t hdr[12];
-        if (std::fread(hdr, 1, 12, df) == 12 && std::memcmp(hdr, "CTQF", 4) == 0) {
-            int64_t fsz = 0;
-            std::memcpy(&fsz, hdr + 4, 8);
-            std::fseek(df, 0, SEEK_END);
-            long tot = std::ftell(df);
-            if (tot > 12) {
-                std::fseek(df, 12, SEEK_SET);
-                std::vector<uint8_t> fbytes(static_cast<size_t>(tot - 12));
-                if (std::fread(fbytes.data(), 1, fbytes.size(), df) == fbytes.size()) {
-                    std::fclose(df);
-                    auto md = std::make_shared<FileMetaData>();
-                    if (parse_file_metadata(fbytes.data(), fbytes.size(), *md, err)) {
-                        std::lock_guard<std::mutex> lk(mu_);
-                        cache_[key] = CachedFooter{md, fsz};
-                        meta_out = md;
-                        file_size_out = fsz;
-                        disk_hit_out = true;
-                        cache_hits_.fetch_add(1, std::memory_order_relaxed);
-                        return true;
-                    }
-                }
+    {
+        std::vector<uint8_t> fbytes;
+        int64_t fsz = -1;
+        if (CacheStore::instance().get_chunk("footer", url, -2, 0, fbytes, &fsz) && !fbytes.empty()) {
+            auto md = std::make_shared<FileMetaData>();
+            if (parse_file_metadata(fbytes.data(), fbytes.size(), *md, err)) {
+                std::lock_guard<std::mutex> lk(mu_);
+                cache_[key] = CachedFooter{md, fsz};
+                meta_out = md;
+                file_size_out = fsz;
+                disk_hit_out = true;
+                cache_hits_.fetch_add(1, std::memory_order_relaxed);
+                return true;
             }
         }
-        std::fclose(df);
     }
 
     /* Adaptive 1-RTT cold tail prefetch: 1.25 MiB for 306 main shards (~939 KiB footers), 256 KiB for index shards */
     int64_t tail_Window = (key.find("base/v1/data/") != std::string::npos) ? 1310720 : 262144;
-    HttpResp resp = HttpPool::instance().fetch_single(url, HttpRangeReq{-2, tail_Window});
+    HttpResp resp = HttpPool::instance().fetch_single(url, HttpRangeReq{-2, tail_Window}, 15000, true, true);
     if ((resp.status != 206 && resp.status != 200) || resp.body.size() < 8) {
         err = !resp.error.empty() ? resp.error : ("HTTP " + std::to_string(resp.status) + " fetching Parquet tail " + key);
         return false;
@@ -917,7 +904,7 @@ bool ParquetStore::get_footer(std::string_view rel_path, std::shared_ptr<FileMet
         footer_bytes.assign(resp.body.begin() + start, resp.body.begin() + start + footer_len);
     } else {
         int64_t fstart = fsz - 8 - static_cast<int64_t>(footer_len);
-        HttpResp r2 = HttpPool::instance().fetch_single(url, HttpRangeReq{fstart, fstart + footer_len - 1});
+        HttpResp r2 = HttpPool::instance().fetch_single(url, HttpRangeReq{fstart, fstart + footer_len - 1}, 15000, true, true);
         if ((r2.status != 206 && r2.status != 200) || r2.body.size() < footer_len) {
             err = "HTTP failed fetching oversized Parquet footer on " + key;
             return false;
@@ -928,15 +915,9 @@ bool ParquetStore::get_footer(std::string_view rel_path, std::shared_ptr<FileMet
     auto md = std::make_shared<FileMetaData>();
     if (!parse_file_metadata(footer_bytes.data(), footer_bytes.size(), *md, err)) return false;
 
-    /* Save to local disk cache */
-    if (FILE* wf = std::fopen(disk_file.c_str(), "wb")) {
-        uint8_t hdr[12];
-        std::memcpy(hdr, "CTQF", 4);
-        std::memcpy(hdr + 4, &fsz, 8);
-        std::fwrite(hdr, 1, 12, wf);
-        std::fwrite(footer_bytes.data(), 1, footer_bytes.size(), wf);
-        std::fclose(wf);
-    }
+    /* Save footer and shard metadata to SQLite-backed local cache */
+    CacheStore::instance().put_chunk("footer", url, key, -2, 0, fsz, resp.status,
+                                     footer_bytes.data(), footer_bytes.size());
 
     {
         std::lock_guard<std::mutex> lk(mu_);
@@ -955,8 +936,21 @@ bool ParquetStore::bloom_might_contain(std::string_view rel_path, const ColumnCh
 
     int64_t b_len = cc.bloom_filter_length > 0 ? cc.bloom_filter_length : 32768;
     if (b_len > 262144) return true; /* Skip fetching large bloom filters when direct column is comparable */
-    HttpResp r = HttpPool::instance().fetch_single(url, HttpRangeReq{cc.bloom_filter_offset, cc.bloom_filter_offset + b_len - 1});
+    int64_t b_start = cc.bloom_filter_offset;
+    int64_t b_end = b_start + b_len - 1;
+
+    std::vector<uint8_t> cached;
+    if (CacheStore::instance().get_chunk("bloom", url, b_start, b_end, cached) && !cached.empty()) {
+        cache_hits_.fetch_add(1, std::memory_order_relaxed);
+        return split_block_bloom_might_contain(cached.data(), cached.size(), exact_val);
+    }
+
+    HttpResp r = HttpPool::instance().fetch_single(url, HttpRangeReq{b_start, b_end}, 15000, true, true);
     if (r.status != 206 && r.status != 200) return true;
+    if (!r.body.empty()) {
+        CacheStore::instance().put_chunk("bloom", url, key, b_start, b_end, r.total_file_size, r.status,
+                                         r.body.data(), r.body.size());
+    }
     return split_block_bloom_might_contain(r.body.data(), r.body.size(), exact_val);
 }
 
@@ -970,6 +964,10 @@ bool ParquetStore::fetch_columns_in_row_group(std::string_view rel_path, const F
     }
     const auto& rg = meta.row_groups[static_cast<size_t>(rg_idx)];
 
+    std::string key(rel_path);
+    while (!key.empty() && key.front() == '/') key.erase(0, 1);
+    std::string url = base_url_ + "/" + key;
+
     struct ColSlice {
         int col_idx;
         int64_t start;
@@ -981,12 +979,28 @@ bool ParquetStore::fetch_columns_in_row_group(std::string_view rel_path, const F
         if (ci < 0 || static_cast<size_t>(ci) >= rg.columns.size()) continue;
         int64_t st = 0, ln = 0;
         rg.columns[static_cast<size_t>(ci)].chunk_range(st, ln);
-        if (ln > 0) slices.push_back({ci, st, ln});
+        if (ln <= 0) continue;
+
+        /* Check SQLite-backed local disk cache for this exact column chunk first */
+        std::vector<uint8_t> cached_col;
+        if (CacheStore::instance().get_chunk("column", url, st, st + ln - 1, cached_col) &&
+            static_cast<int64_t>(cached_col.size()) == ln) {
+            ColumnValues cv;
+            if (decode_column_chunk(meta.leaves[static_cast<size_t>(ci)],
+                                    rg.columns[static_cast<size_t>(ci)],
+                                    cached_col.data(), cached_col.size(),
+                                    static_cast<int>(rg.num_rows), cv, err)) {
+                out_cols[ci] = std::move(cv);
+                cache_hits_.fetch_add(1, std::memory_order_relaxed);
+                continue;
+            }
+        }
+        slices.push_back({ci, st, ln});
     }
     if (slices.empty()) return true;
     std::sort(slices.begin(), slices.end(), [](const ColSlice& a, const ColSlice& b) { return a.start < b.start; });
 
-    /* Coalesce adjacent ColumnChunks separated by <= 64 KiB, and fetch disjoint spans concurrently over HTTP/2! */
+    /* Coalesce adjacent uncached ColumnChunks separated by <= 64 KiB, and fetch disjoint spans concurrently over HTTP/2! */
     struct MergedSpan {
         int64_t start;
         int64_t end_incl;
@@ -1008,11 +1022,7 @@ bool ParquetStore::fetch_columns_in_row_group(std::string_view rel_path, const F
     reqs.reserve(spans.size());
     for (const auto& sp : spans) reqs.push_back({sp.start, sp.end_incl});
 
-    std::string key(rel_path);
-    while (!key.empty() && key.front() == '/') key.erase(0, 1);
-    std::string url = base_url_ + "/" + key;
-
-    auto resps = HttpPool::instance().fetch_ranges_batch(url, reqs);
+    auto resps = HttpPool::instance().fetch_ranges_batch(url, reqs, 20000, true, true);
     for (size_t i = 0; i < spans.size(); ++i) {
         const auto& r = resps[i];
         if (r.status != 206 && r.status != 200) {
@@ -1025,10 +1035,14 @@ bool ParquetStore::fetch_columns_in_row_group(std::string_view rel_path, const F
                 err = "Column slice truncated in HTTP Range response";
                 return false;
             }
+            const uint8_t* slice_ptr = r.body.data() + rel_off;
+            size_t slice_len = static_cast<size_t>(item.len);
+            CacheStore::instance().put_chunk("column", url, key, item.start, item.start + item.len - 1,
+                                             r.total_file_size, r.status, slice_ptr, slice_len);
             ColumnValues cv;
             if (!decode_column_chunk(meta.leaves[static_cast<size_t>(item.col_idx)],
                                      rg.columns[static_cast<size_t>(item.col_idx)],
-                                     r.body.data() + rel_off, static_cast<size_t>(item.len),
+                                     slice_ptr, slice_len,
                                      static_cast<int>(rg.num_rows), cv, err)) {
                 return false;
             }

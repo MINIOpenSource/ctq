@@ -76,6 +76,12 @@ def base_includes(ver: str, major: int, minor: int, patch: int) -> list[str]:
         f"-I{ROOT}/vendor/miniz",
         "-DMINIZ_NO_STDIO", "-DMINIZ_NO_TIME", "-DMINIZ_NO_DEFLATE_APIS",
         "-DMINIZ_NO_ARCHIVE_APIS", "-DMINIZ_NO_ZLIB_COMPATIBLE_NAMES",
+        f"-I{ROOT}/vendor/sqlite3",
+        "-DSQLITE_THREADSAFE=1", "-DSQLITE_OMIT_LOAD_EXTENSION=1",
+        "-DSQLITE_OMIT_DEPRECATED=1", "-DSQLITE_OMIT_PROGRESS_CALLBACK=1",
+        "-DSQLITE_OMIT_TCL_VARIABLE=1", "-DSQLITE_DEFAULT_MEMSTATUS=0",
+        "-DSQLITE_DQS=0", "-DSQLITE_LIKE_DOESNT_MATCH_BLOBS=1",
+        "-DSQLITE_TEMP_STORE=2",
     ]
 
 
@@ -85,8 +91,9 @@ def collect_sources() -> tuple[list[tuple[str, str]], list[str], list[str]]:
         + [("miniz", p) for p in sorted(glob.glob(f"{ROOT}/vendor/miniz/*.c"))]
         + [("nghttp2", p) for p in sorted(glob.glob(f"{ROOT}/vendor/nghttp2/*.c"))]
         + [("mbedtls", p) for p in sorted(glob.glob(f"{ROOT}/vendor/mbedtls/library/*.c"))]
+        + [("sqlite3", p) for p in sorted(glob.glob(f"{ROOT}/vendor/sqlite3/*.c"))]
     )
-    lib_cpp = [f"{ROOT}/src/{x}.cpp" for x in ("registry", "common", "net_h2", "parquet", "engine")]
+    lib_cpp = [f"{ROOT}/src/{x}.cpp" for x in ("registry", "common", "cache_db", "net_h2", "parquet", "engine")]
     cli_cpp = [f"{ROOT}/src/{x}.cpp" for x in ("mcp_manage", "tui", "serve_mcp", "main")]
     return c_files, lib_cpp, cli_cpp
 

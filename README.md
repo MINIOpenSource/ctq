@@ -32,8 +32,8 @@ Version metadata is automatically resolved from the Git tag (or via `-DCTQ_VERSI
 Configuration and local Parquet footer caches are stored in `~/.ctq` (`%USERPROFILE%\.ctq` on Windows):
 
 - `~/.ctq/config.json`: Hugging Face token (`0600` permissions on POSIX)
-- `~/.ctq/cache/`: Local Parquet footer cache
-- `~/.ctq/bin/ctq`: Staged executable used by installed MCP server definitions
+- `~/.ctq/cache/`: Local Hugging Face resource cache (`blobs/` + `cache.db` SQLite metadata)
+- `~/ctq` (`%USERPROFILE%\ctq.exe` on Windows): Staged executable used by installed MCP server definitions (auto-checked & synced on `ctq mcp` startup)
 
 ## CLI Usage
 
@@ -103,6 +103,7 @@ CTQuery embeds the following third-party open-source libraries and data:
 | **nghttp2** | 1.64.0 | https://github.com/nghttp2/nghttp2 | MIT |
 | **Zstandard (zstd)** & **xxHash** | 1.5.6 | https://github.com/facebook/zstd | BSD-3-Clause OR GPL-2.0-only |
 | **miniz** | 3.0.0 | https://github.com/richgel999/miniz | MIT |
+| **SQLite** | 3.55.0 | https://www.sqlite.org | Public Domain |
 | **fzstd** (`zstd_dec.js`) | 0.1.1 | https://github.com/101arrowz/fzstd | MIT |
 | **Mozilla Root CA Bundle** | — | https://wiki.mozilla.org/CA/Included_Certificates | MPL-2.0 |
 

@@ -1,4 +1,5 @@
 #include "common.hpp"
+#include "cache_db.hpp"
 #include "mbedtls/base64.h"
 #include "miniz.h"
 #include <algorithm>
@@ -1163,71 +1164,13 @@ HFTokenInfo resolve_hf_token() {
 }
 
 void get_ctq_cache_stats(int& file_count_out, int64_t& total_bytes_out) {
-    file_count_out = 0;
-    total_bytes_out = 0;
-    std::string dir = get_ctq_cache_dir();
-#if defined(_WIN32)
-    std::string pat = dir + "\\*.bin";
-    WIN32_FIND_DATAA fd;
-    HANDLE h = FindFirstFileA(pat.c_str(), &fd);
-    if (h != INVALID_HANDLE_VALUE) {
-        do {
-            if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) {
-                ++file_count_out;
-                total_bytes_out += (static_cast<int64_t>(fd.nFileSizeHigh) << 32) | fd.nFileSizeLow;
-            }
-        } while (FindNextFileA(h, &fd));
-        FindClose(h);
-    }
-#else
-    DIR* d = opendir(dir.c_str());
-    if (d) {
-        while (auto* ent = readdir(d)) {
-            std::string fn = ent->d_name;
-            if (fn.size() > 4 && fn.substr(fn.size() - 4) == ".bin") {
-                std::string fp = dir + "/" + fn;
-                struct stat st{};
-                if (stat(fp.c_str(), &st) == 0) {
-                    ++file_count_out;
-                    total_bytes_out += static_cast<int64_t>(st.st_size);
-                }
-            }
-        }
-        closedir(d);
-    }
-#endif
+    CacheStats cs = CacheStore::instance().get_stats();
+    file_count_out = static_cast<int>(cs.chunk_count);
+    total_bytes_out = cs.total_bytes;
 }
 
 int clear_local_footer_cache() {
-    std::string dir = get_ctq_cache_dir();
-    int removed = 0;
-#if defined(_WIN32)
-    std::string pat = dir + "\\*.bin";
-    WIN32_FIND_DATAA fd;
-    HANDLE h = FindFirstFileA(pat.c_str(), &fd);
-    if (h != INVALID_HANDLE_VALUE) {
-        do {
-            if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) {
-                std::string fp = dir + "\\" + fd.cFileName;
-                if (DeleteFileA(fp.c_str())) ++removed;
-            }
-        } while (FindNextFileA(h, &fd));
-        FindClose(h);
-    }
-#else
-    DIR* d = opendir(dir.c_str());
-    if (d) {
-        while (auto* ent = readdir(d)) {
-            std::string fn = ent->d_name;
-            if (fn.size() > 4 && fn.substr(fn.size() - 4) == ".bin") {
-                std::string fp = dir + "/" + fn;
-                if (unlink(fp.c_str()) == 0) ++removed;
-            }
-        }
-        closedir(d);
-    }
-#endif
-    return removed;
+    return CacheStore::instance().clear_all();
 }
 
 } // namespace ctq

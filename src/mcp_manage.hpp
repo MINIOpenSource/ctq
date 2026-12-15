@@ -25,6 +25,7 @@ struct McpActionItem {
 
 std::string get_default_mcp_bin_path();
 bool stage_mcp_binary(std::string& out_bin_path, std::string& err);
+bool sync_mcp_binary_if_needed();
 
 std::vector<McpAgentStatus> list_mcp_agents();
 

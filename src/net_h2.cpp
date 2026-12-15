@@ -1,5 +1,6 @@
 #define MBEDTLS_ALLOW_PRIVATE_ACCESS
 #include "net_h2.hpp"
+#include "cache_db.hpp"
 #include "ca_bundle_zst.h"
 #include "common.hpp"
 #include "registry.hpp"
@@ -1134,9 +1135,46 @@ std::string HttpPool::last_protocol() const {
 }
 
 std::vector<HttpResp> HttpPool::fetch_ranges_batch(std::string_view orig_url, const std::vector<HttpRangeReq>& ranges,
-                                                   int timeout_ms, bool strict_verify) {
+                                                   int timeout_ms, bool strict_verify, bool bypass_hf_cache) {
     std::vector<HttpResp> res(ranges.size());
     if (ranges.empty()) return res;
+
+    ParsedURL orig_pu;
+    bool cache_hf = !bypass_hf_cache && parse_url(orig_url, orig_pu) && is_huggingface_auth_host(orig_pu.host);
+    if (cache_hf) {
+        std::vector<size_t> miss_idxs;
+        std::vector<HttpRangeReq> miss_ranges;
+        for (size_t i = 0; i < ranges.size(); ++i) {
+            const char* kind = (ranges[i].start < 0 && ranges[i].end < 0) ? "full" : "range";
+            std::vector<uint8_t> cached;
+            int64_t fsz = -1;
+            int status = 200;
+            if (CacheStore::instance().get_chunk(kind, orig_url, ranges[i].start, ranges[i].end, cached, &fsz, &status)) {
+                res[i].status = status;
+                res[i].total_file_size = fsz;
+                res[i].protocol = "cache";
+                res[i].body = std::move(cached);
+            } else {
+                miss_idxs.push_back(i);
+                miss_ranges.push_back(ranges[i]);
+            }
+        }
+        if (miss_idxs.empty()) return res;
+        auto fetched = fetch_ranges_batch(orig_url, miss_ranges, timeout_ms, strict_verify, true);
+        for (size_t k = 0; k < miss_idxs.size(); ++k) {
+            size_t idx = miss_idxs[k];
+            const auto& r = fetched[k];
+            if ((r.status == 200 || r.status == 206) && !r.body.empty()) {
+                const char* kind = (ranges[idx].start < 0 && ranges[idx].end < 0) ? "full" : "range";
+                CacheStore::instance().put_chunk(kind, orig_url, orig_pu.path_query,
+                                                 ranges[idx].start, ranges[idx].end,
+                                                 r.total_file_size, r.status,
+                                                 r.body.data(), r.body.size());
+            }
+            res[idx] = std::move(fetched[k]);
+        }
+        return res;
+    }
 
     std::string cur_url(orig_url);
     {
@@ -1161,7 +1199,7 @@ std::vector<HttpResp> HttpPool::fetch_ranges_batch(std::string_view orig_url, co
         }
 
         if (is_huggingface_auth_host(pu.host) && ranges.size() > 1 && redir == 0) {
-            HttpResp probe = fetch_single(orig_url, ranges[0], timeout_ms, strict_verify);
+            HttpResp probe = fetch_single(orig_url, ranges[0], timeout_ms, strict_verify, true);
             std::string cached_target;
             {
                 std::lock_guard<std::mutex> lk(g_pool_mu);
@@ -1170,7 +1208,7 @@ std::vector<HttpResp> HttpPool::fetch_ranges_batch(std::string_view orig_url, co
             }
             if (!cached_target.empty() && cached_target != orig_url) {
                 std::vector<HttpRangeReq> tail(ranges.begin() + 1, ranges.end());
-                auto tail_res = fetch_ranges_batch(cached_target, tail, timeout_ms, strict_verify);
+                auto tail_res = fetch_ranges_batch(cached_target, tail, timeout_ms, strict_verify, true);
                 res[0] = std::move(probe);
                 for (size_t i = 0; i < tail_res.size(); ++i) res[i + 1] = std::move(tail_res[i]);
                 return res;
@@ -1257,8 +1295,9 @@ std::vector<HttpResp> HttpPool::fetch_ranges_batch(std::string_view orig_url, co
     return res;
 }
 
-HttpResp HttpPool::fetch_single(std::string_view url, HttpRangeReq range, int timeout_ms, bool strict_verify) {
-    auto v = fetch_ranges_batch(url, {range}, timeout_ms, strict_verify);
+HttpResp HttpPool::fetch_single(std::string_view url, HttpRangeReq range, int timeout_ms,
+                                bool strict_verify, bool bypass_hf_cache) {
+    auto v = fetch_ranges_batch(url, {range}, timeout_ms, strict_verify, bypass_hf_cache);
     return v.empty() ? HttpResp{} : std::move(v[0]);
 }
 

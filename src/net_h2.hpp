@@ -80,10 +80,12 @@ class HttpPool {
 public:
     static HttpPool& instance();
 
-    HttpResp fetch_single(std::string_view url, HttpRangeReq range = {}, int timeout_ms = 15000, bool strict_verify = true);
+    HttpResp fetch_single(std::string_view url, HttpRangeReq range = {}, int timeout_ms = 15000,
+                          bool strict_verify = true, bool bypass_hf_cache = false);
 
     std::vector<HttpResp> fetch_ranges_batch(std::string_view url, const std::vector<HttpRangeReq>& ranges,
-                                             int timeout_ms = 20000, bool strict_verify = true);
+                                             int timeout_ms = 20000, bool strict_verify = true,
+                                             bool bypass_hf_cache = false);
 
     void clear_redirect_cache();
 

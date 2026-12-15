@@ -1,6 +1,7 @@
 #include "mcp_manage.hpp"
 #include "../include/ctq.h"
 #include "common.hpp"
+#include "mbedtls/sha256.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -472,20 +473,79 @@ bool target_matches_spec(const std::vector<std::string>& wanted, const AgentSpec
     return false;
 }
 
+bool paths_refer_to_same_file(const std::string& a, const std::string& b) {
+    if (a.empty() || b.empty()) return false;
+#if defined(_WIN32)
+    char fa[4096], fb[4096];
+    DWORD na = GetFullPathNameA(a.c_str(), sizeof(fa), fa, nullptr);
+    DWORD nb = GetFullPathNameA(b.c_str(), sizeof(fb), fb, nullptr);
+    if (na > 0 && na < sizeof(fa) && nb > 0 && nb < sizeof(fb)) {
+        return iequals(std::string_view(fa, na), std::string_view(fb, nb));
+    }
+    return iequals(a, b);
+#else
+    if (a == b) return true;
+    struct stat sa{}, sb{};
+    if (stat(a.c_str(), &sa) == 0 && stat(b.c_str(), &sb) == 0) {
+        return sa.st_dev == sb.st_dev && sa.st_ino == sb.st_ino;
+    }
+    return false;
+#endif
+}
+
+bool compute_file_sha256(const std::string& path, uint64_t& size_out, uint8_t sha_out[32]) {
+    size_out = 0;
+    FILE* f = std::fopen(path.c_str(), "rb");
+    if (!f) return false;
+    mbedtls_sha256_context ctx;
+    mbedtls_sha256_init(&ctx);
+    mbedtls_sha256_starts(&ctx, 0);
+    unsigned char buf[65536];
+    size_t n = 0;
+    while ((n = std::fread(buf, 1, sizeof(buf), f)) > 0) {
+        size_out += n;
+        mbedtls_sha256_update(&ctx, buf, n);
+    }
+    bool io_err = std::ferror(f) != 0;
+    std::fclose(f);
+    if (io_err) {
+        mbedtls_sha256_free(&ctx);
+        return false;
+    }
+    mbedtls_sha256_finish(&ctx, sha_out);
+    mbedtls_sha256_free(&ctx);
+    return true;
+}
+
+bool files_have_same_content(const std::string& a, const std::string& b) {
+    uint64_t sz_a = 0, sz_b = 0;
+    uint8_t ha[32], hb[32];
+    if (!compute_file_sha256(a, sz_a, ha)) return false;
+    if (!compute_file_sha256(b, sz_b, hb)) return false;
+    return sz_a == sz_b && std::memcmp(ha, hb, 32) == 0;
+}
+
 } // namespace
 
 std::string get_default_mcp_bin_path() {
 #if defined(_WIN32)
-    return join_path(get_ctq_home_dir(), "bin\\ctq.exe");
+    return join_path(get_user_home_dir(), "ctq.exe");
 #else
-    return join_path(get_ctq_home_dir(), "bin/ctq");
+    return join_path(get_user_home_dir(), "ctq");
 #endif
 }
 
 bool stage_mcp_binary(std::string& out_bin_path, std::string& err) {
     std::string self_exe = get_self_exe_path();
     std::string dst = get_default_mcp_bin_path();
-    mkdir_p_path(parent_dir_of(dst), false);
+    std::string pdir = parent_dir_of(dst);
+    if (!pdir.empty()) mkdir_p_path(pdir, false);
+
+#if defined(_WIN32)
+    /* Best-effort cleanup of any previous locked-binary backup */
+    std::string old_bak = dst + ".old";
+    if (path_exists(old_bak)) DeleteFileA(old_bak.c_str());
+#endif
 
     if (self_exe.empty() || !path_exists(self_exe)) {
         if (path_exists(dst)) {
@@ -496,12 +556,18 @@ bool stage_mcp_binary(std::string& out_bin_path, std::string& err) {
         return false;
     }
 
-    if (self_exe == dst) {
+    if (paths_refer_to_same_file(self_exe, dst)) {
         out_bin_path = dst;
         return true;
     }
 
-    /* Copy self_exe -> ~/.ctq/bin/ctq atomically */
+    /* Check consistency with existing binary in ~ / %USERPROFILE%; skip replace if identical */
+    if (path_exists(dst) && files_have_same_content(self_exe, dst)) {
+        out_bin_path = dst;
+        return true;
+    }
+
+    /* Inconsistent or missing: copy self_exe -> ~/ctq (%USERPROFILE%\ctq.exe) atomically */
     FILE* fin = std::fopen(self_exe.c_str(), "rb");
     if (!fin) {
         out_bin_path = self_exe;
@@ -536,10 +602,20 @@ bool stage_mcp_binary(std::string& out_bin_path, std::string& err) {
 
 #if defined(_WIN32)
     if (!MoveFileExA(tmp.c_str(), dst.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
-        std::remove(tmp.c_str());
-        /* If dst is currently running/locked on Windows, it is already staged */
-        out_bin_path = path_exists(dst) ? dst : self_exe;
-        return true;
+        /* If dst is locked by a running process on Windows, rename it aside first */
+        bool swapped = false;
+        if (MoveFileExA(dst.c_str(), old_bak.c_str(), MOVEFILE_REPLACE_EXISTING)) {
+            if (MoveFileExA(tmp.c_str(), dst.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
+                swapped = true;
+            } else {
+                MoveFileExA(old_bak.c_str(), dst.c_str(), MOVEFILE_REPLACE_EXISTING);
+            }
+        }
+        if (!swapped) {
+            std::remove(tmp.c_str());
+            out_bin_path = path_exists(dst) ? dst : self_exe;
+            return true;
+        }
     }
 #else
     chmod(tmp.c_str(), 0755);
@@ -552,6 +628,11 @@ bool stage_mcp_binary(std::string& out_bin_path, std::string& err) {
 #endif
     out_bin_path = dst;
     return true;
+}
+
+bool sync_mcp_binary_if_needed() {
+    std::string staged, err;
+    return stage_mcp_binary(staged, err);
 }
 
 std::vector<McpAgentStatus> list_mcp_agents() {

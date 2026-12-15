@@ -1,4 +1,5 @@
 #include "../include/ctq.h"
+#include "cache_db.hpp"
 #include "common.hpp"
 #include "engine.hpp"
 #include "mcp_manage.hpp"
@@ -175,14 +176,26 @@ int main(int argc, char** argv) {
         std::string sub = (argc >= 3) ? to_lower_ascii(argv[2]) : "status";
         if (sub == "clear") {
             Engine::instance().clear_caches();
-            std::printf("Cleared footer cache in %s\n", get_ctq_cache_dir().c_str());
+            std::printf("Cleared HF resource cache and SQLite metadata in %s\n", get_ctq_cache_dir().c_str());
             return 0;
         }
-        int files = 0;
-        int64_t bytes = 0;
-        get_ctq_cache_stats(files, bytes);
-        std::printf("Cache Dir : %s\nShards    : %d\nSize      : %s\n",
-                    get_ctq_cache_dir().c_str(), files, human_bytes(bytes).c_str());
+        CacheStats cs = CacheStore::instance().get_stats();
+        std::printf("Cache Dir : %s\n"
+                    "Meta DB   : %s\n"
+                    "Resources : %lld\n"
+                    "Chunks    : %lld (footers=%lld, blooms=%lld, columns=%lld, other=%lld)\n"
+                    "Size      : %s\n"
+                    "Hits      : %lld\n",
+                    cs.cache_dir.c_str(),
+                    cs.db_path.c_str(),
+                    static_cast<long long>(cs.resource_count),
+                    static_cast<long long>(cs.chunk_count),
+                    static_cast<long long>(cs.footer_count),
+                    static_cast<long long>(cs.bloom_count),
+                    static_cast<long long>(cs.column_count),
+                    static_cast<long long>(cs.other_count),
+                    human_bytes(cs.total_bytes).c_str(),
+                    static_cast<long long>(cs.total_hits));
         return 0;
     }
 

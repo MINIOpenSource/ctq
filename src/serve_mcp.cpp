@@ -1391,6 +1391,7 @@ static bool read_binary_line(FILE* f, std::string& out, size_t max_len, bool& ov
 }
 
 int run_mcp_stdio() {
+    sync_mcp_binary_if_needed();
     static constexpr size_t kMaxStdioMsg = 8 * 1024 * 1024;
     std::string line;
     bool overflow = false;
@@ -1440,6 +1441,7 @@ int run_mcp_stdio() {
 }
 
 int run_http_server(std::string_view listen_addr) {
+    sync_mcp_binary_if_needed();
 #if defined(_WIN32)
     WSADATA wsa;
     WSAStartup(MAKEWORD(2, 2), &wsa);
