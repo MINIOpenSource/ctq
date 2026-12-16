@@ -186,7 +186,7 @@ int32_t nghttp2_submit_headers(nghttp2_session *session, uint8_t flags,
   int rv;
 
   if (stream_id == -1) {
-    if (session->server) {
+    if (0) {
       return NGHTTP2_ERR_PROTO;
     }
   } else if (stream_id <= 0) {
@@ -294,7 +294,7 @@ int nghttp2_submit_goaway(nghttp2_session *session, uint8_t flags,
 }
 
 int nghttp2_submit_shutdown_notice(nghttp2_session *session) {
-  if (!session->server) {
+  if (!0) {
     return NGHTTP2_ERR_INVALID_STATE;
   }
   if (session->goaway_flags) {
@@ -330,7 +330,7 @@ int32_t nghttp2_submit_push_promise(nghttp2_session *session, uint8_t flags,
     return NGHTTP2_ERR_INVALID_ARGUMENT;
   }
 
-  if (!session->server) {
+  if (!0) {
     return NGHTTP2_ERR_PROTO;
   }
 
@@ -514,7 +514,7 @@ int nghttp2_submit_altsvc(nghttp2_session *session, uint8_t flags,
 
   mem = &session->mem;
 
-  if (!session->server) {
+  if (!0) {
     return NGHTTP2_ERR_INVALID_STATE;
   }
 
@@ -598,7 +598,7 @@ int nghttp2_submit_origin(nghttp2_session *session, uint8_t flags,
 
   mem = &session->mem;
 
-  if (!session->server) {
+  if (!0) {
     return NGHTTP2_ERR_INVALID_STATE;
   }
 
@@ -680,7 +680,7 @@ int nghttp2_submit_priority_update(nghttp2_session *session, uint8_t flags,
 
   mem = &session->mem;
 
-  if (session->server) {
+  if (0) {
     return NGHTTP2_ERR_INVALID_STATE;
   }
 
@@ -760,7 +760,7 @@ static int32_t submit_request_shared(nghttp2_session *session,
   uint8_t flags;
   int rv;
 
-  if (session->server) {
+  if (0) {
     return NGHTTP2_ERR_PROTO;
   }
 
@@ -821,7 +821,7 @@ static int submit_response_shared(nghttp2_session *session, int32_t stream_id,
     return NGHTTP2_ERR_INVALID_ARGUMENT;
   }
 
-  if (!session->server) {
+  if (!0) {
     return NGHTTP2_ERR_PROTO;
   }
 

@@ -176,12 +176,12 @@ int main(int argc, char** argv) {
         std::string sub = (argc >= 3) ? to_lower_ascii(argv[2]) : "status";
         if (sub == "clear") {
             Engine::instance().clear_caches();
-            std::printf("Cleared HF resource cache and SQLite metadata in %s\n", get_ctq_cache_dir().c_str());
+            std::printf("Cleared HF resource cache and binary metadata index in %s\n", get_ctq_cache_dir().c_str());
             return 0;
         }
         CacheStats cs = CacheStore::instance().get_stats();
         std::printf("Cache Dir : %s\n"
-                    "Meta DB   : %s\n"
+                    "Meta Idx  : %s\n"
                     "Resources : %lld\n"
                     "Chunks    : %lld (footers=%lld, blooms=%lld, columns=%lld, other=%lld)\n"
                     "Size      : %s\n"

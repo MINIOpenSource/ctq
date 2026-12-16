@@ -72,16 +72,12 @@ def base_includes(ver: str, major: int, minor: int, patch: int) -> list[str]:
         f"-I{ROOT}/vendor/zstd_dec",
         f"-I{ROOT}/vendor/zstd_dec/common",
         "-DZSTD_LEGACY_SUPPORT=0", "-DZSTD_DISABLE_ASM=1",
+        "-DZSTD_STRIP_ERROR_STRINGS=1", "-DZSTD_NO_UNUSED_FUNCTIONS=1",
         "-DHUF_FORCE_DECOMPRESS_X1=1", "-DZSTD_FORCE_DECOMPRESS_SEQUENCES_SHORT=1",
         f"-I{ROOT}/vendor/miniz",
         "-DMINIZ_NO_STDIO", "-DMINIZ_NO_TIME", "-DMINIZ_NO_DEFLATE_APIS",
         "-DMINIZ_NO_ARCHIVE_APIS", "-DMINIZ_NO_ZLIB_COMPATIBLE_NAMES",
-        f"-I{ROOT}/vendor/sqlite3",
-        "-DSQLITE_THREADSAFE=1", "-DSQLITE_OMIT_LOAD_EXTENSION=1",
-        "-DSQLITE_OMIT_DEPRECATED=1", "-DSQLITE_OMIT_PROGRESS_CALLBACK=1",
-        "-DSQLITE_OMIT_TCL_VARIABLE=1", "-DSQLITE_DEFAULT_MEMSTATUS=0",
-        "-DSQLITE_DQS=0", "-DSQLITE_LIKE_DOESNT_MATCH_BLOBS=1",
-        "-DSQLITE_TEMP_STORE=2",
+        "-DNDEBUG",
     ]
 
 
@@ -91,7 +87,6 @@ def collect_sources() -> tuple[list[tuple[str, str]], list[str], list[str]]:
         + [("miniz", p) for p in sorted(glob.glob(f"{ROOT}/vendor/miniz/*.c"))]
         + [("nghttp2", p) for p in sorted(glob.glob(f"{ROOT}/vendor/nghttp2/*.c"))]
         + [("mbedtls", p) for p in sorted(glob.glob(f"{ROOT}/vendor/mbedtls/library/*.c"))]
-        + [("sqlite3", p) for p in sorted(glob.glob(f"{ROOT}/vendor/sqlite3/*.c"))]
     )
     lib_cpp = [f"{ROOT}/src/{x}.cpp" for x in ("registry", "common", "cache_db", "net_h2", "parquet", "engine")]
     cli_cpp = [f"{ROOT}/src/{x}.cpp" for x in ("mcp_manage", "tui", "serve_mcp", "main")]
@@ -107,17 +102,24 @@ def compile_objects(
     is_windows: bool,
     shared_export: bool,
     workers: int,
+    lto: bool = False,
+    is_exe: bool = False,
 ) -> tuple[list[str], list[str]]:
     odir.mkdir(parents=True, exist_ok=True)
     extra = [] if is_windows else ["-DHAVE_ARPA_INET_H", "-DHAVE_NETINET_IN_H", "-fPIC"]
     if shared_export:
         extra.append("-DCTQ_BUILD_SHARED")
+    elif is_exe:
+        extra.append("-DCTQ_BUILD_EXE")
+    if lto:
+        extra.append("-flto")
 
     def cc_one(item: tuple[str, str]) -> str:
         mod, src = item
         obj = str(odir / f"v_{mod}_{os.path.basename(src)}.o")
         subprocess.run(
             [ZIG, "cc", "-target", zig_target, "-Oz", "-ffunction-sections", "-fdata-sections",
+             "-fno-unwind-tables", "-fno-asynchronous-unwind-tables", "-fmerge-all-constants",
              "-fvisibility=hidden", *inc_flags, *extra, "-c", src, "-o", obj],
             check=True,
         )
@@ -127,7 +129,9 @@ def compile_objects(
         obj = str(odir / f"cpp_{os.path.basename(src)}.o")
         subprocess.run(
             [ZIG, "c++", "-target", zig_target, "-std=c++20", "-Oz", "-fno-exceptions", "-fno-rtti",
-             "-ffunction-sections", "-fdata-sections", "-fvisibility=hidden", *inc_flags, *extra, "-c", src, "-o", obj],
+             "-ffunction-sections", "-fdata-sections",
+             "-fno-unwind-tables", "-fno-asynchronous-unwind-tables", "-fmerge-all-constants",
+             "-fvisibility=hidden", *inc_flags, *extra, "-c", src, "-o", obj],
             check=True,
         )
         return obj
@@ -148,9 +152,20 @@ def build_target(plat: str, out_dir: Path, obj_root: Path, inc_flags: list[str],
     bin_dir.mkdir(parents=True, exist_ok=True)
     lib_dir.mkdir(parents=True, exist_ok=True)
 
+    # 1. Non-LTO objects for portable static archive libctq.a
+    ar_v_objs, ar_l_objs = compile_objects(
+        exe_tgt, obj_root / f"{plat}_ar", inc_flags, c_files, lib_cpp,
+        is_windows=is_win, shared_export=False, workers=workers, lto=False,
+    )
+    ar_out = lib_dir / "libctq.a"
+    if ar_out.exists():
+        ar_out.unlink()
+    subprocess.run([ZIG, "ar", "rcs", str(ar_out), *ar_l_objs, *ar_v_objs], check=True)
+
+    # 2. LTO objects for smallest zero-loss executable (ctq / ctq.exe)
     v_objs, all_cpp_objs = compile_objects(
-        exe_tgt, obj_root / f"{plat}_exe", inc_flags, c_files, lib_cpp + cli_cpp,
-        is_windows=is_win, shared_export=False, workers=workers,
+        exe_tgt, obj_root / f"{plat}_exe_lto", inc_flags, c_files, lib_cpp + cli_cpp,
+        is_windows=is_win, shared_export=False, workers=workers, lto=True, is_exe=True,
     )
     l_objs = all_cpp_objs[:len(lib_cpp)]
     c_objs = all_cpp_objs[len(lib_cpp):]
@@ -158,59 +173,60 @@ def build_target(plat: str, out_dir: Path, obj_root: Path, inc_flags: list[str],
     exe_out = str(bin_dir / exe_name)
     if is_win:
         subprocess.run(
-            [ZIG, "c++", "-target", exe_tgt, "-static", "-Oz", "-fno-exceptions", "-fno-rtti",
+            [ZIG, "c++", "-target", exe_tgt, "-flto", "-static", "-Oz", "-fno-exceptions", "-fno-rtti",
              "-Wl,--gc-sections", "-s", *c_objs, *l_objs, *v_objs,
              "-lws2_32", "-lbcrypt", "-ladvapi32", "-o", exe_out],
             check=True,
         )
     elif is_mac:
         subprocess.run(
-            [ZIG, "c++", "-target", exe_tgt, "-Oz", "-fno-exceptions", "-fno-rtti",
+            [ZIG, "c++", "-target", exe_tgt, "-flto", "-Oz", "-fno-exceptions", "-fno-rtti",
              "-Wl,-dead_strip", *c_objs, *l_objs, *v_objs, "-o", exe_out],
             check=True,
         )
     else:
         subprocess.run(
-            [ZIG, "c++", "-target", exe_tgt, "-static", "-Oz", "-fno-exceptions", "-fno-rtti",
+            [ZIG, "c++", "-target", exe_tgt, "-flto", "-static", "-Oz", "-fno-exceptions", "-fno-rtti",
              "-Wl,--gc-sections", "-s", *c_objs, *l_objs, *v_objs, "-o", exe_out],
             check=True,
         )
 
-    subprocess.run([ZIG, "ar", "rcs", str(lib_dir / "libctq.a"), *l_objs, *v_objs], check=True)
-
-    # Shared library objects: recompile vendor C only if shlib target differs from exe target;
-    # always compile lib C++ with CTQ_BUILD_SHARED so DLL/SO exports are intact.
+    # 3. LTO objects for shared library (libctq.so / ctq.dll / libctq.dylib)
     if so_tgt != exe_tgt:
         sv_objs, sl_objs = compile_objects(
-            so_tgt, obj_root / f"{plat}_so", inc_flags, c_files, lib_cpp,
-            is_windows=is_win, shared_export=True, workers=workers,
+            so_tgt, obj_root / f"{plat}_so_lto", inc_flags, c_files, lib_cpp,
+            is_windows=is_win, shared_export=True, workers=workers, lto=True,
         )
     else:
         sv_objs = v_objs
         _, sl_objs = compile_objects(
-            so_tgt, obj_root / f"{plat}_so", inc_flags, [], lib_cpp,
-            is_windows=is_win, shared_export=True, workers=workers,
+            so_tgt, obj_root / f"{plat}_so_lto", inc_flags, [], lib_cpp,
+            is_windows=is_win, shared_export=True, workers=workers, lto=True,
         )
 
     sh_out = str(lib_dir / shlib_name)
     if is_win:
         implib = str(lib_dir / "libctq.dll.a")
         subprocess.run(
-            [ZIG, "c++", "-target", so_tgt, "-shared", "-static", "-Oz", "-fno-exceptions", "-fno-rtti",
+            [ZIG, "c++", "-target", so_tgt, "-flto", "-shared", "-static", "-Oz", "-fno-exceptions", "-fno-rtti",
              "-Wl,--gc-sections", f"-Wl,--out-implib,{implib}", "-s", *sl_objs, *sv_objs,
              "-lws2_32", "-lbcrypt", "-ladvapi32", "-o", sh_out],
             check=True,
         )
     elif is_mac:
+        exp_list = str(ROOT / "scripts" / "libctq.exp")
         subprocess.run(
-            [ZIG, "c++", "-target", so_tgt, "-dynamiclib", "-Oz", "-fno-exceptions", "-fno-rtti",
-             "-Wl,-dead_strip", "-Wl,-install_name,@rpath/libctq.dylib", *sl_objs, *sv_objs, "-o", sh_out],
+            [ZIG, "c++", "-target", so_tgt, "-flto", "-dynamiclib", "-Oz", "-fno-exceptions", "-fno-rtti",
+             "-Wl,-dead_strip", f"-Wl,-exported_symbols_list,{exp_list}",
+             "-Wl,-install_name,@rpath/libctq.dylib", *sl_objs, *sv_objs, "-o", sh_out],
             check=True,
         )
     else:
+        ver_map = str(ROOT / "scripts" / "libctq.map")
         subprocess.run(
-            [ZIG, "c++", "-target", so_tgt, "-shared", "-Oz", "-fno-exceptions", "-fno-rtti",
-             "-Wl,--gc-sections", "-Wl,-soname,libctq.so", "-s", *sl_objs, *sv_objs, "-o", sh_out],
+            [ZIG, "c++", "-target", so_tgt, "-flto", "-shared", "-Oz", "-fno-exceptions", "-fno-rtti",
+             "-Wl,--gc-sections", f"-Wl,--version-script,{ver_map}",
+             "-Wl,-soname,libctq.so", "-s", *sl_objs, *sv_objs, "-o", sh_out],
             check=True,
         )
 

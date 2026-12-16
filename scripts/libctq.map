@@ -1,0 +1,18 @@
+{
+  global:
+    ctq_version;
+    ctq_set_hf_token;
+    ctq_save_hf_token;
+    ctq_get_hf_token_status_json;
+    ctq_clear_cache;
+    ctq_route_json;
+    ctq_search_json;
+    ctq_subs_json;
+    ctq_inspect_json;
+    ctq_origin_json;
+    ctq_probe_tls_json;
+    ctq_registry_json;
+    ctq_free;
+  local:
+    *;
+};

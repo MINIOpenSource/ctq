@@ -13,7 +13,9 @@
     #define CTQ_API
   #endif
 #else
-  #if defined(__GNUC__) && __GNUC__ >= 4
+  #if defined(CTQ_BUILD_EXE)
+    #define CTQ_API
+  #elif defined(__GNUC__) && __GNUC__ >= 4
     #define CTQ_API __attribute__((visibility("default")))
   #else
     #define CTQ_API

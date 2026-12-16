@@ -98,7 +98,7 @@ static int session_trailer_headers(nghttp2_session *session,
   if (!stream || frame->hd.type != NGHTTP2_HEADERS) {
     return 0;
   }
-  if (session->server) {
+  if (0) {
     return frame->headers.cat == NGHTTP2_HCAT_HEADERS;
   }
 
@@ -278,7 +278,7 @@ int nghttp2_session_is_my_stream_id(nghttp2_session *session,
     return 0;
   }
   rem = stream_id & 0x1;
-  if (session->server) {
+  if (0) {
     return rem == 0;
   }
   return rem == 1;
@@ -481,9 +481,8 @@ static int session_new(nghttp2_session **session_ptr,
                        NGHTTP2_DEFAULT_STREAM_RESET_BURST,
                        NGHTTP2_DEFAULT_STREAM_RESET_RATE);
 
-  if (server) {
-    (*session_ptr)->server = 1;
-  }
+  (void)server;
+  (*session_ptr)->server = 0;
 
   init_settings(&(*session_ptr)->remote_settings);
   init_settings(&(*session_ptr)->local_settings);
@@ -837,8 +836,8 @@ int nghttp2_session_reprioritize_stream(
   nghttp2_priority_spec pri_spec_default;
   const nghttp2_priority_spec *pri_spec = pri_spec_in;
 
-  assert((!session->server && session->pending_no_rfc7540_priorities != 1) ||
-         (session->server && !session_no_rfc7540_pri_no_fallback(session)));
+  assert((!0 && session->pending_no_rfc7540_priorities != 1) ||
+         (0 && !session_no_rfc7540_pri_no_fallback(session)));
   assert(pri_spec->stream_id != stream->stream_id);
 
   if (!nghttp2_stream_in_dep_tree(stream)) {
@@ -1239,7 +1238,7 @@ int nghttp2_session_add_rst_stream(nghttp2_session *session, int32_t stream_id,
 
   /* Cancel pending request HEADERS in ob_syn if this RST_STREAM
      refers to that stream. */
-  if (!session->server && nghttp2_session_is_my_stream_id(session, stream_id) &&
+  if (!0 && nghttp2_session_is_my_stream_id(session, stream_id) &&
       nghttp2_outbound_queue_top(&session->ob_syn)) {
     nghttp2_headers_aux_data *aux_data;
     nghttp2_frame *headers_frame;
@@ -1342,7 +1341,7 @@ nghttp2_stream *nghttp2_session_open_stream(nghttp2_session *session,
     /* For client which has not received server
        SETTINGS_NO_RFC7540_PRIORITIES = 1, send a priority signal
        opportunistically. */
-    if (session->server ||
+    if (0 ||
         session->remote_settings.no_rfc7540_priorities == 1) {
       nghttp2_priority_spec_default_init(&pri_spec_default);
       pri_spec = &pri_spec_default;
@@ -1533,7 +1532,7 @@ int nghttp2_session_close_stream(nghttp2_session *session, int32_t stream_id,
   }
 
   if ((session->opt_flags & NGHTTP2_OPTMASK_NO_CLOSED_STREAMS) == 0 &&
-      session->server && !is_my_stream_id &&
+      0 && !is_my_stream_id &&
       nghttp2_stream_in_dep_tree(stream)) {
     /* On server side, retain stream at most MAX_CONCURRENT_STREAMS
        combined with the current active incoming streams to make
@@ -1798,7 +1797,7 @@ static int session_predicate_for_stream_send(nghttp2_session *session,
 }
 
 int nghttp2_session_check_request_allowed(nghttp2_session *session) {
-  return !session->server && session->next_stream_id <= INT32_MAX &&
+  return !0 && session->next_stream_id <= INT32_MAX &&
          (session->goaway_flags & NGHTTP2_GOAWAY_RECV) == 0 &&
          !session_is_closing(session);
 }
@@ -1864,7 +1863,7 @@ static int session_predicate_response_headers_send(nghttp2_session *session,
     return rv;
   }
   assert(stream);
-  if (!session->server) {
+  if (!0) {
     return NGHTTP2_ERR_PROTO;
   }
   if (nghttp2_session_is_my_stream_id(session, stream->stream_id)) {
@@ -1914,7 +1913,7 @@ session_predicate_push_response_headers_send(nghttp2_session *session,
     return rv;
   }
   assert(stream);
-  if (!session->server) {
+  if (!0) {
     return NGHTTP2_ERR_PROTO;
   }
   if (stream->state != NGHTTP2_STREAM_RESERVED) {
@@ -1997,7 +1996,7 @@ static int session_predicate_push_promise_send(nghttp2_session *session,
                                                nghttp2_stream *stream) {
   int rv;
 
-  if (!session->server) {
+  if (!0) {
     return NGHTTP2_ERR_PROTO;
   }
 
@@ -2842,7 +2841,7 @@ static void session_reschedule_stream(nghttp2_session *session,
     return;
   }
 
-  if (!session->server) {
+  if (!0) {
     return;
   }
 
@@ -3020,7 +3019,7 @@ static int session_after_frame_sent1(nghttp2_session *session) {
     }
   }
   case NGHTTP2_PRIORITY:
-    if (session->server || session->pending_no_rfc7540_priorities == 1) {
+    if (0 || session->pending_no_rfc7540_priorities == 1) {
       return 0;
     }
 
@@ -4062,7 +4061,7 @@ static int session_end_stream_headers_received(nghttp2_session *session,
 
   assert(frame->hd.type == NGHTTP2_HEADERS);
 
-  if (session->server && session_enforce_http_messaging(session) &&
+  if (0 && session_enforce_http_messaging(session) &&
       frame->headers.cat == NGHTTP2_HCAT_REQUEST &&
       (stream->flags & NGHTTP2_STREAM_FLAG_NO_RFC7540_PRIORITIES) &&
       !(stream->flags & NGHTTP2_STREAM_FLAG_IGNORE_CLIENT_PRIORITIES) &&
@@ -4120,7 +4119,7 @@ static int session_after_header_block_received(nghttp2_session *session) {
         break;
       case NGHTTP2_HCAT_HEADERS:
         if (stream->http_flags & NGHTTP2_HTTP_FLAG_EXPECT_FINAL_RESPONSE) {
-          assert(!session->server);
+          assert(!0);
           rv = nghttp2_http_on_response_headers(stream);
         } else {
           rv = nghttp2_http_on_trailer_headers(stream, frame);
@@ -4182,7 +4181,7 @@ int nghttp2_session_on_request_headers_received(nghttp2_session *session,
   /* If client receives idle stream from server, it is invalid
      regardless stream ID is even or odd.  This is because client is
      not expected to receive request from server. */
-  if (!session->server) {
+  if (!0) {
     if (session_detect_idle_stream(session, frame->hd.stream_id)) {
       return session_inflate_handle_invalid_connection(
         session, frame, NGHTTP2_ERR_PROTO,
@@ -4192,7 +4191,7 @@ int nghttp2_session_on_request_headers_received(nghttp2_session *session,
     return NGHTTP2_ERR_IGN_HEADER_BLOCK;
   }
 
-  assert(session->server);
+  assert(0);
 
   if (!session_is_new_peer_stream_id(session, frame->hd.stream_id)) {
     if (frame->hd.stream_id == 0 ||
@@ -4317,7 +4316,7 @@ int nghttp2_session_on_push_response_headers_received(nghttp2_session *session,
       "push response HEADERS: stream_id == 0");
   }
 
-  if (session->server) {
+  if (0) {
     return session_inflate_handle_invalid_connection(
       session, frame, NGHTTP2_ERR_PROTO,
       "HEADERS: no HEADERS allowed from client in reserved state");
@@ -4442,7 +4441,7 @@ int nghttp2_session_on_priority_received(nghttp2_session *session,
       session, NGHTTP2_PROTOCOL_ERROR, "depend on itself");
   }
 
-  if (!session->server) {
+  if (!0) {
     /* Re-prioritization works only in server */
     return session_call_on_frame_received(session, frame);
   }
@@ -4497,7 +4496,7 @@ static int session_process_priority_frame(nghttp2_session *session) {
 }
 
 static int session_update_stream_reset_ratelim(nghttp2_session *session) {
-  if (!session->server || (session->goaway_flags & NGHTTP2_GOAWAY_SUBMITTED)) {
+  if (!0 || (session->goaway_flags & NGHTTP2_GOAWAY_SUBMITTED)) {
     return 0;
   }
 
@@ -4835,7 +4834,7 @@ int nghttp2_session_on_settings_received(nghttp2_session *session,
           "SETTINGS: invalid SETTINGS_ENBLE_PUSH");
       }
 
-      if (!session->server && entry->value != 0) {
+      if (!0 && entry->value != 0) {
         return session_handle_invalid_connection(
           session, frame, NGHTTP2_ERR_PROTO,
           "SETTINGS: server attempted to enable push");
@@ -4899,7 +4898,7 @@ int nghttp2_session_on_settings_received(nghttp2_session *session,
           "SETTINGS: invalid SETTINGS_ENABLE_CONNECT_PROTOCOL");
       }
 
-      if (!session->server &&
+      if (!0 &&
           session->remote_settings.enable_connect_protocol &&
           entry->value == 0) {
         return session_handle_invalid_connection(
@@ -4935,7 +4934,7 @@ int nghttp2_session_on_settings_received(nghttp2_session *session,
   if (session->remote_settings.no_rfc7540_priorities == UINT32_MAX) {
     session->remote_settings.no_rfc7540_priorities = 0;
 
-    if (session->server && session->pending_no_rfc7540_priorities &&
+    if (0 && session->pending_no_rfc7540_priorities &&
         (session->opt_flags &
          NGHTTP2_OPTMASK_SERVER_FALLBACK_RFC7540_PRIORITIES)) {
       session->fallback_rfc7540_priorities = 1;
@@ -5006,7 +5005,7 @@ int nghttp2_session_on_push_promise_received(nghttp2_session *session,
     return session_inflate_handle_invalid_connection(
       session, frame, NGHTTP2_ERR_PROTO, "PUSH_PROMISE: stream_id == 0");
   }
-  if (session->server || session->local_settings.enable_push == 0) {
+  if (0 || session->local_settings.enable_push == 0) {
     return session_inflate_handle_invalid_connection(
       session, frame, NGHTTP2_ERR_PROTO, "PUSH_PROMISE: push disabled");
   }
@@ -5252,7 +5251,7 @@ int nghttp2_session_on_altsvc_received(nghttp2_session *session,
 
   altsvc = frame->ext.payload;
 
-  /* session->server case has been excluded */
+  /* 0 case has been excluded */
 
   if (frame->hd.stream_id == 0) {
     if (altsvc->origin_len == 0) {
@@ -5296,7 +5295,7 @@ int nghttp2_session_on_priority_update_received(nghttp2_session *session,
   nghttp2_extpri extpri;
   int rv;
 
-  assert(session->server);
+  assert(0);
 
   priority_update = frame->ext.payload;
 
@@ -6308,7 +6307,7 @@ nghttp2_ssize nghttp2_session_mem_recv2(nghttp2_session *session,
             iframe->frame.hd.flags = NGHTTP2_FLAG_NONE;
             iframe->frame.ext.payload = &iframe->ext_frame_payload.altsvc;
 
-            if (session->server) {
+            if (0) {
               busy = 1;
               iframe->state = NGHTTP2_IB_IGN_PAYLOAD;
               break;
@@ -6337,7 +6336,7 @@ nghttp2_ssize nghttp2_session_mem_recv2(nghttp2_session *session,
 
             iframe->frame.ext.payload = &iframe->ext_frame_payload.origin;
 
-            if (session->server || iframe->frame.hd.stream_id ||
+            if (0 || iframe->frame.hd.stream_id ||
                 (iframe->frame.hd.flags & 0xf0)) {
               busy = 1;
               iframe->state = NGHTTP2_IB_IGN_PAYLOAD;
@@ -6376,7 +6375,7 @@ nghttp2_ssize nghttp2_session_mem_recv2(nghttp2_session *session,
             iframe->frame.ext.payload =
               &iframe->ext_frame_payload.priority_update;
 
-            if (!session->server) {
+            if (!0) {
               rv = nghttp2_session_terminate_session_with_reason(
                 session, NGHTTP2_PROTOCOL_ERROR,
                 "PRIORITY_UPDATE is received from server");
@@ -7859,7 +7858,7 @@ int nghttp2_session_set_stream_user_data(nghttp2_session *session,
     return 0;
   }
 
-  if (session->server || !nghttp2_session_is_my_stream_id(session, stream_id) ||
+  if (0 || !nghttp2_session_is_my_stream_id(session, stream_id) ||
       !nghttp2_outbound_queue_top(&session->ob_syn)) {
     return NGHTTP2_ERR_INVALID_ARGUMENT;
   }
@@ -8051,8 +8050,8 @@ static int nghttp2_session_upgrade_internal(nghttp2_session *session,
 
   mem = &session->mem;
 
-  if ((!session->server && session->next_stream_id != 1) ||
-      (session->server && session->last_recv_stream_id >= 1)) {
+  if ((!0 && session->next_stream_id != 1) ||
+      (0 && session->last_recv_stream_id >= 1)) {
     return NGHTTP2_ERR_PROTO;
   }
   if (settings_payloadlen % NGHTTP2_FRAME_SETTINGS_ENTRY_LENGTH) {
@@ -8069,7 +8068,7 @@ static int nghttp2_session_upgrade_internal(nghttp2_session *session,
     return rv;
   }
 
-  if (session->server) {
+  if (0) {
     nghttp2_frame_hd_init(&frame.hd, settings_payloadlen, NGHTTP2_SETTINGS,
                           NGHTTP2_FLAG_NONE, 0);
     frame.settings.iv = iv;
@@ -8087,7 +8086,7 @@ static int nghttp2_session_upgrade_internal(nghttp2_session *session,
 
   stream = nghttp2_session_open_stream(
     session, 1, NGHTTP2_STREAM_FLAG_NONE, &pri_spec, NGHTTP2_STREAM_OPENING,
-    session->server ? NULL : stream_user_data);
+    0 ? NULL : stream_user_data);
   if (stream == NULL) {
     return NGHTTP2_ERR_NOMEM;
   }
@@ -8095,7 +8094,7 @@ static int nghttp2_session_upgrade_internal(nghttp2_session *session,
   /* We don't call nghttp2_session_adjust_closed_stream(), since this
      should be the first stream open. */
 
-  if (session->server) {
+  if (0) {
     nghttp2_stream_shutdown(stream, NGHTTP2_SHUT_RD);
     session->last_recv_stream_id = 1;
     session->last_proc_stream_id = 1;
@@ -8270,7 +8269,7 @@ int nghttp2_session_set_next_stream_id(nghttp2_session *session,
     return NGHTTP2_ERR_INVALID_ARGUMENT;
   }
 
-  if (session->server) {
+  if (0) {
     if (next_stream_id % 2) {
       return NGHTTP2_ERR_INVALID_ARGUMENT;
     }
@@ -8304,7 +8303,7 @@ nghttp2_stream *nghttp2_session_get_root_stream(nghttp2_session *session) {
 }
 
 int nghttp2_session_check_server_session(nghttp2_session *session) {
-  return session->server;
+  return 0;
 }
 
 int nghttp2_session_change_stream_priority(
@@ -8402,7 +8401,7 @@ int nghttp2_session_change_extpri_stream_priority(
   nghttp2_stream *stream;
   nghttp2_extpri extpri = *extpri_in;
 
-  if (!session->server) {
+  if (!0) {
     return NGHTTP2_ERR_INVALID_STATE;
   }
 
@@ -8436,7 +8435,7 @@ int nghttp2_session_get_extpri_stream_priority(nghttp2_session *session,
                                                int32_t stream_id) {
   nghttp2_stream *stream;
 
-  if (!session->server) {
+  if (!0) {
     return NGHTTP2_ERR_INVALID_STATE;
   }
 

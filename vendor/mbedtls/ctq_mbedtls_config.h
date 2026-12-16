@@ -6,10 +6,8 @@
 #define MBEDTLS_PLATFORM_C
 #define MBEDTLS_ENTROPY_C
 #define MBEDTLS_CTR_DRBG_C
-#define MBEDTLS_HMAC_DRBG_C
-#define MBEDTLS_ERROR_C
 
-/* TLS 1.2 + TLS 1.3 Client Only (No Server, No DTLS!) */
+/* TLS 1.2 + TLS 1.3 Client Only (No Server, No DTLS, No Tickets, No Error Strings) */
 #define MBEDTLS_SSL_CLI_C
 #define MBEDTLS_SSL_TLS_C
 #define MBEDTLS_SSL_PROTO_TLS1_2
@@ -18,7 +16,6 @@
 #define MBEDTLS_SSL_TLS1_3_KEY_EXCHANGE_MODE_EPHEMERAL_ENABLED
 #define MBEDTLS_SSL_ALPN
 #define MBEDTLS_SSL_SERVER_NAME_INDICATION
-#define MBEDTLS_SSL_MAX_FRAGMENT_LENGTH
 #define MBEDTLS_SSL_KEEP_PEER_CERTIFICATE
 
 /* Key Exchange & X.509 Certificate Parsing */
@@ -37,34 +34,33 @@
 #define MBEDTLS_PKCS1_V21
 #define MBEDTLS_X509_RSASSA_PSS_SUPPORT
 #define MBEDTLS_SHA1_C
-#define MBEDTLS_SSL_SESSION_TICKETS
 
-/* Modern Ciphers & Hashes Only */
+/* Modern Ciphers & Hashes Only (Minimal Tables) */
 #define MBEDTLS_CIPHER_C
 #define MBEDTLS_AES_C
-#define MBEDTLS_AES_ROM_TABLES
+#define MBEDTLS_AES_FEWER_TABLES
 #define MBEDTLS_GCM_C
 #define MBEDTLS_CHACHA20_C
 #define MBEDTLS_POLY1305_C
 #define MBEDTLS_CHACHAPOLY_C
 #define MBEDTLS_MD_C
-#define MBEDTLS_SHA224_C
 #define MBEDTLS_SHA256_C
 #define MBEDTLS_SHA384_C
 #define MBEDTLS_SHA512_C
 #define MBEDTLS_HKDF_C
 
-/* Public Key Primitives (RSA + ECDSA/ECDH P-256, P-384, P-521, X25519) */
+/* Public Key Primitives (RSA + ECDSA/ECDH P-256, P-384, P-521, X25519; size-optimized) */
 #define MBEDTLS_BIGNUM_C
 #define MBEDTLS_RSA_C
 #define MBEDTLS_ECP_C
+#define MBEDTLS_ECP_WINDOW_SIZE 2
+#define MBEDTLS_ECP_FIXED_POINT_OPTIM 0
 #define MBEDTLS_ECP_DP_SECP256R1_ENABLED
 #define MBEDTLS_ECP_DP_SECP384R1_ENABLED
 #define MBEDTLS_ECP_DP_SECP521R1_ENABLED
 #define MBEDTLS_ECP_DP_CURVE25519_ENABLED
 #define MBEDTLS_ECDH_C
 #define MBEDTLS_ECDSA_C
-#define MBEDTLS_ECP_NIST_OPTIM
 
 /* PSA Crypto Core (required by mbedTLS 3.6 TLS 1.3) */
 #define MBEDTLS_PSA_CRYPTO_C

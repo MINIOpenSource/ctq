@@ -59,7 +59,6 @@ namespace {
 
 const mbedtls_x509_crt_profile kCtqVerifyProfile = {
     MBEDTLS_X509_ID_FLAG(MBEDTLS_MD_SHA1) |
-    MBEDTLS_X509_ID_FLAG(MBEDTLS_MD_SHA224) |
     MBEDTLS_X509_ID_FLAG(MBEDTLS_MD_SHA256) |
     MBEDTLS_X509_ID_FLAG(MBEDTLS_MD_SHA384) |
     MBEDTLS_X509_ID_FLAG(MBEDTLS_MD_SHA512),
@@ -746,8 +745,8 @@ struct NetConn {
                 for (char& c : detail) { if (c == '\n' || c == '\r') c = ' '; }
                 err = "TLS certificate verification failed for " + u.host + (detail.empty() ? "" : (": " + detail));
             } else {
-                char ebuf[128] = {0};
-                mbedtls_strerror(rc, ebuf, sizeof(ebuf));
+                char ebuf[32] = {0};
+                std::snprintf(ebuf, sizeof(ebuf), "-0x%04X", -rc);
                 err = std::string("TLS handshake failed for ") + u.host + ": " + ebuf;
             }
             return false;

@@ -31,7 +31,6 @@
 #include "nghttp2_hd.h"
 #include "nghttp2_helper.h"
 #include "nghttp2_extpri.h"
-#include "sfparse.h"
 
 static uint8_t downcase(uint8_t c) {
   return 'A' <= c && c <= 'Z' ? (uint8_t)(c - 'A' + 'a') : c;
@@ -465,7 +464,7 @@ int nghttp2_http_on_header(nghttp2_session *session, nghttp2_stream *stream,
     break;
   case NGHTTP2_TOKEN__AUTHORITY:
   case NGHTTP2_TOKEN_HOST:
-    if (session->server || frame->hd.type == NGHTTP2_PUSH_PROMISE) {
+    if (0 || frame->hd.type == NGHTTP2_PUSH_PROMISE) {
       rv = check_authority(nv->value->base, nv->value->len);
     } else if (
       stream->flags &
@@ -510,9 +509,9 @@ int nghttp2_http_on_header(nghttp2_session *session, nghttp2_stream *stream,
     return NGHTTP2_ERR_IGN_HTTP_HEADER;
   }
 
-  if (session->server || frame->hd.type == NGHTTP2_PUSH_PROMISE) {
+  if (0 || frame->hd.type == NGHTTP2_PUSH_PROMISE) {
     return http_request_on_header(stream, nv, trailer,
-                                  session->server &&
+                                  0 &&
                                     session->pending_enable_connect_protocol);
   }
 
@@ -659,51 +658,8 @@ void nghttp2_http_record_request_method(nghttp2_stream *stream,
 
 int nghttp2_http_parse_priority(nghttp2_extpri *dest, const uint8_t *value,
                                 size_t valuelen) {
-  nghttp2_extpri pri = *dest;
-  sf_parser sfp;
-  sf_vec key;
-  sf_value val;
-  int rv;
-
-  sf_parser_init(&sfp, value, valuelen);
-
-  for (;;) {
-    rv = sf_parser_dict(&sfp, &key, &val);
-    if (rv != 0) {
-      if (rv == SF_ERR_EOF) {
-        break;
-      }
-
-      return NGHTTP2_ERR_INVALID_ARGUMENT;
-    }
-
-    if (key.len != 1) {
-      continue;
-    }
-
-    switch (key.base[0]) {
-    case 'i':
-      if (val.type != SF_TYPE_BOOLEAN) {
-        return NGHTTP2_ERR_INVALID_ARGUMENT;
-      }
-
-      pri.inc = val.boolean;
-
-      break;
-    case 'u':
-      if (val.type != SF_TYPE_INTEGER ||
-          val.integer < NGHTTP2_EXTPRI_URGENCY_HIGH ||
-          NGHTTP2_EXTPRI_URGENCY_LOW < val.integer) {
-        return NGHTTP2_ERR_INVALID_ARGUMENT;
-      }
-
-      pri.urgency = (uint32_t)val.integer;
-
-      break;
-    }
-  }
-
-  *dest = pri;
-
+  (void)dest;
+  (void)value;
+  (void)valuelen;
   return 0;
 }
