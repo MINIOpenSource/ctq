@@ -537,9 +537,9 @@ bool files_have_same_content(const std::string& a, const std::string& b) {
 
 std::string get_default_mcp_bin_path() {
 #if defined(_WIN32)
-    return join_path(get_user_home_dir(), "ctq.exe");
+    return join_path(get_ctq_home_dir(), "bin\\ctq.exe");
 #else
-    return join_path(get_user_home_dir(), "ctq");
+    return join_path(get_ctq_home_dir(), "bin/ctq");
 #endif
 }
 

@@ -33,7 +33,7 @@ Configuration and local Parquet footer caches are stored in `~/.ctq` (`%USERPROF
 
 - `~/.ctq/config.json`: Hugging Face token (`0600` permissions on POSIX)
 - `~/.ctq/cache/`: Local Hugging Face resource cache (`blobs/` + `cache.idx` compact binary metadata index)
-- `~/ctq` (`%USERPROFILE%\ctq.exe` on Windows): Staged executable used by installed MCP server definitions (auto-checked & synced on `ctq mcp` startup)
+- `~/.ctq/bin/ctq` (`%USERPROFILE%\.ctq\bin\ctq.exe` on Windows): Staged executable used by installed MCP server definitions (auto-checked & synced on `ctq mcp` startup)
 
 ## CLI Usage
 
