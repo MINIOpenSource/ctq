@@ -162,10 +162,11 @@ def build_target(plat: str, out_dir: Path, obj_root: Path, inc_flags: list[str],
         ar_out.unlink()
     subprocess.run([ZIG, "ar", "rcs", str(ar_out), *ar_l_objs, *ar_v_objs], check=True)
 
-    # 2. LTO objects for smallest zero-loss executable (ctq / ctq.exe)
+    use_lto = not is_mac
+    # 2. LTO objects (Linux/Windows) or non-LTO (macOS self-hosted Mach-O linker) for executable
     v_objs, all_cpp_objs = compile_objects(
         exe_tgt, obj_root / f"{plat}_exe_lto", inc_flags, c_files, lib_cpp + cli_cpp,
-        is_windows=is_win, shared_export=False, workers=workers, lto=True, is_exe=True,
+        is_windows=is_win, shared_export=False, workers=workers, lto=use_lto, is_exe=True,
     )
     l_objs = all_cpp_objs[:len(lib_cpp)]
     c_objs = all_cpp_objs[len(lib_cpp):]
@@ -180,7 +181,7 @@ def build_target(plat: str, out_dir: Path, obj_root: Path, inc_flags: list[str],
         )
     elif is_mac:
         subprocess.run(
-            [ZIG, "c++", "-target", exe_tgt, "-flto", "-Oz", "-fno-exceptions", "-fno-rtti",
+            [ZIG, "c++", "-target", exe_tgt, "-Oz", "-fno-exceptions", "-fno-rtti",
              "-Wl,-dead_strip", *c_objs, *l_objs, *v_objs, "-o", exe_out],
             check=True,
         )
@@ -191,17 +192,17 @@ def build_target(plat: str, out_dir: Path, obj_root: Path, inc_flags: list[str],
             check=True,
         )
 
-    # 3. LTO objects for shared library (libctq.so / ctq.dll / libctq.dylib)
+    # 3. Shared library (libctq.so / ctq.dll / libctq.dylib)
     if so_tgt != exe_tgt:
         sv_objs, sl_objs = compile_objects(
             so_tgt, obj_root / f"{plat}_so_lto", inc_flags, c_files, lib_cpp,
-            is_windows=is_win, shared_export=True, workers=workers, lto=True,
+            is_windows=is_win, shared_export=True, workers=workers, lto=use_lto,
         )
     else:
         sv_objs = v_objs
         _, sl_objs = compile_objects(
             so_tgt, obj_root / f"{plat}_so_lto", inc_flags, [], lib_cpp,
-            is_windows=is_win, shared_export=True, workers=workers, lto=True,
+            is_windows=is_win, shared_export=True, workers=workers, lto=use_lto,
         )
 
     sh_out = str(lib_dir / shlib_name)
@@ -214,11 +215,9 @@ def build_target(plat: str, out_dir: Path, obj_root: Path, inc_flags: list[str],
             check=True,
         )
     elif is_mac:
-        exp_list = str(ROOT / "scripts" / "libctq.exp")
         subprocess.run(
-            [ZIG, "c++", "-target", so_tgt, "-flto", "-dynamiclib", "-Oz", "-fno-exceptions", "-fno-rtti",
-             "-Wl,-dead_strip", f"-Wl,-exported_symbols_list,{exp_list}",
-             "-Wl,-install_name,@rpath/libctq.dylib", *sl_objs, *sv_objs, "-o", sh_out],
+            [ZIG, "c++", "-target", so_tgt, "-dynamiclib", "-Oz", "-fno-exceptions", "-fno-rtti",
+             "-Wl,-dead_strip", "-Wl,-install_name,@rpath/libctq.dylib", *sl_objs, *sv_objs, "-o", sh_out],
             check=True,
         )
     else:
