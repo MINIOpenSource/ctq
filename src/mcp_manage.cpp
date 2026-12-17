@@ -149,10 +149,18 @@ std::vector<AgentSpec> build_agent_specs() {
     });
 
     out.push_back({
+        "antigravity",
+        "Antigravity",
+        join_path(home, ".gemini/config/mcp_config.json"),
+        join_path(home, ".gemini/config"),
+        AgentSchema::MCP_SERVERS_STD
+    });
+
+    out.push_back({
         "gemini",
         "Gemini CLI",
         join_path(home, ".gemini/settings.json"),
-        join_path(home, ".gemini"),
+        join_path(home, ".gemini/settings.json"),
         AgentSchema::MCP_SERVERS_STD
     });
 
